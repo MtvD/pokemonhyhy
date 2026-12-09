@@ -1,8 +1,10 @@
 # Deploy to Vercel Hobby
 
-1. Commit these static project files to the GitHub repository (or copy them into the repository root).
-2. In Vercel, import `MtvD/pokemonhyhy`. If this demo remains in a subfolder, set Root Directory to `pokemon-vercel-demo`.
-3. Select **Other** as Framework Preset. Leave Build Command and Install Command empty. Set Output Directory to `.`.
-4. Deploy. Git pushes create Preview deployments; the configured production branch creates Production deployments. No environment variables or database are required.
+This repository is a static HTML/CSS/JavaScript project. Deploy it with Vercel's Git integration; there is no AWS, Docker, PHP runtime, database, or GitHub Actions deployment workflow.
 
-This is a frontend demo: values are simulated in the browser. The former PHP/MySQL APIs cannot run as written on Vercel's static hosting. Persistent multi-device data requires an external database/API or a separate migration to serverless functions and a managed database.
+1. Import `MtvD/pokemonhyhy` into the Vercel Hobby team.
+2. Set the Root Directory to the repository root and Framework Preset to **Other**.
+3. Leave Build Command and Install Command empty. Set Output Directory to `.`.
+4. Deploy. Git pushes create Preview deployments; pushes to the configured production branch create Production deployments. No environment variables are required.
+
+It is a frontend demo: values are simulated in the browser. The former PHP/MySQL API files are not used by the static site and are not deployed as API functions. Persistent multi-device data requires an external database/API or a separate migration to Vercel Functions and a managed database.

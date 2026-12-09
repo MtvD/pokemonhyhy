@@ -1,5 +1,5 @@
-# Pokémon Chart demo on Vercel
+# Pokémon Chart
 
-Static, dependency-free Vercel project. Select this folder as the Vercel project root (or copy its contents to the root of `pokemonhyhy`). Framework Preset: Other; Build Command: empty; Output Directory: `.`; Install Command: empty. There is no API, PHP runtime, database, or environment variable requirement. Sample chart values are generated in the browser and are not real market prices.
+Static, dependency-free Pokémon price-chart demo deployed on Vercel. Configure the project root as this repository, Framework Preset as **Other**, and leave Build Command, Install Command, and Output Directory overrides empty/default. No server runtime, database, or environment variables are needed.
 
-Features: responsive asset overview, line/candlestick chart, period controls, hover price tooltip, sample watchlist, light/dark theme, and fullscreen chart.
+Features include a responsive asset overview, line/candlestick chart, time-range controls, hover tooltip, sample watchlist, light/dark theme, and fullscreen chart. All chart values are simulated in the browser, not real market prices.

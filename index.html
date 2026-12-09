@@ -1,14 +1,86 @@
 <!doctype html>
 <html lang="vi">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0b0e11">
-  <title>Pokémon Chart — Market View</title><link rel="stylesheet" href="/styles.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#131722">
+  <title>Chart — Candlestick Viewer</title>
+  <link rel="stylesheet" href="/styles.css">
 </head>
-<body><main class="shell">
-  <header class="topbar"><a class="brand" href="#"><span class="pokeball">◉</span><span>POKÉMON<span class="brand-muted"> / CHART</span></span></a><div class="market-state"><span class="live-dot"></span> MARKET OVERVIEW <span class="state-sep">·</span> DEMO DATA</div><button class="icon-button" id="themeToggle" aria-label="Đổi giao diện">◐</button></header>
-  <section class="instrument"><div class="coin-mark">✦</div><div class="instrument-name"><div class="coin-title"><h1 id="assetName">Pikachu</h1><span class="ticker">PKM / VND</span></div><p>Pokémon collectibles index</p></div><div class="price-block"><strong id="currentPrice">₫ 2,450,000</strong><span class="change positive" id="priceChange">▲ 4.82% <small>HÔM NAY</small></span></div><div class="instrument-actions"><button class="outline-button" id="watchButton">☆ <span>Theo dõi</span></button><button class="primary-button" id="refreshButton">↻ <span>Làm mới</span></button></div></section>
-  <section class="stats-row"><article><span>CAO NHẤT 24H</span><strong id="highValue">₫ 2,510,000</strong></article><article><span>THẤP NHẤT 24H</span><strong id="lowValue">₫ 2,298,000</strong></article><article><span>KHỐI LƯỢNG 24H</span><strong>1,284 <small>GIAO DỊCH</small></strong></article><article><span>VỐN HÓA THỊ TRƯỜNG</span><strong>₫ 18.6B</strong></article></section>
-  <section class="chart-card"><div class="chart-toolbar"><div class="chart-title"><h2>Biểu đồ giá</h2><span class="chart-subtitle">Dữ liệu mô phỏng</span></div><div class="periods" role="group" aria-label="Khoảng thời gian"><button data-period="1D">1N</button><button data-period="1W">1T</button><button class="selected" data-period="1M">1Th</button><button data-period="3M">3Th</button><button data-period="1Y">1N</button><button data-period="ALL">Tất cả</button></div><div class="chart-tools"><button class="tool-button active" id="lineMode" title="Biểu đồ đường">⌁</button><button class="tool-button" id="candleMode" title="Biểu đồ nến">▥</button><button class="tool-button" id="fullscreenButton" title="Toàn màn hình">⛶</button></div></div><div class="chart-legend"><span class="legend-line"></span> <span id="legendName">Pikachu</span> <strong id="legendPrice">2,450,000</strong> <span class="positive" id="legendChange">+4.82%</span></div><div class="chart-wrap"><svg id="chart" viewBox="0 0 1000 380" preserveAspectRatio="none" role="img" aria-label="Biểu đồ giá Pokémon"></svg><div class="tooltip" id="tooltip"></div></div><div class="time-axis" id="timeAxis"><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span><span>00:00</span></div><div class="chart-footer"><span><i class="live-dot"></i> Thị trường đang mở</span><span>Giá mô phỏng cập nhật mỗi 5 giây <i></i></span></div></section>
-  <section class="bottom-grid"><article class="panel watchlist"><div class="panel-heading"><div><h2>Danh sách theo dõi</h2><p>Tài sản Pokémon nổi bật</p></div><button class="text-button" id="addWatch">+ Thêm</button></div><div class="watch-items" id="watchItems"></div></article><article class="panel about"><div class="panel-heading"><div><h2>Tổng quan</h2><p>Thông tin tài sản đang chọn</p></div><span class="info-icon">i</span></div><p class="about-copy">Chỉ số giá mô phỏng cho mục đích thử nghiệm giao diện. Dữ liệu không đại diện cho giá giao dịch thực tế.</p><div class="about-meta"><span>LOẠI TÀI SẢN</span><strong>Collectible</strong><span>NIÊM YẾT TỪ</span><strong>01/2024</strong></div></article></section>
-  <footer>POKÉMON CHART <span>•</span> BẢN DEMO · DỮ LIỆU GIẢ LẬP</footer>
-</main><script src="/app.js" defer></script></body></html>
+<body>
+<main class="app" id="app">
+  <header class="topbar">
+    <div class="symbol-box">
+      <select id="sourceSelect" aria-label="Nguồn dữ liệu">
+        <option value="binance">Binance (Crypto)</option>
+        <option value="yahoo">Yahoo (Cổ phiếu/Forex/Chỉ số)</option>
+        <option value="vn">Chứng khoán VN (DNSE)</option>
+      </select>
+      <form id="symbolForm" autocomplete="off">
+        <input id="symbolInput" list="symbolList" spellcheck="false" aria-label="Mã" placeholder="BTCUSDT">
+        <datalist id="symbolList"></datalist>
+        <button type="submit" class="btn">Mở</button>
+        <button type="button" id="flagBtn" class="btn flag" title="Gắn nhóm màu">⚑</button>
+      </form>
+    </div>
+    <div class="tf-group" id="tfGroup" role="group" aria-label="Khung thời gian"></div>
+    <div class="type-group" id="typeGroup" role="group" aria-label="Loại biểu đồ">
+      <button data-type="candles" title="Nến">Nến</button>
+      <button data-type="ha" title="Heikin Ashi">HA</button>
+      <button data-type="bars" title="Bar OHLC">Bar</button>
+      <button data-type="line" title="Đường">Line</button>
+      <button data-type="area" title="Vùng">Area</button>
+    </div>
+    <div class="tools">
+      <span class="menu-wrap"><button id="indBtn" class="btn" title="Chỉ báo">Chỉ báo ▾</button><div id="indMenu" class="menu" hidden></div></span>
+      <button id="toolH" class="btn toggle" title="Đường ngang">─</button>
+      <button id="toolT" class="btn toggle" title="Đường xu hướng">╱</button>
+      <button id="toolClear" class="btn" title="Xoá hình vẽ của mã này">🗑</button>
+      <button id="tradeBtn" class="btn toggle" title="Tính khối lượng, TP/SL">Lệnh</button>
+      <button id="magnetBtn" class="btn toggle" title="Crosshair hút vào nến">Magnet</button>
+    </div>
+    <div class="actions">
+      <button id="volBtn" class="btn toggle" title="Khối lượng">Vol</button>
+      <button id="logBtn" class="btn toggle" title="Thang log">Log</button>
+      <button id="pctBtn" class="btn toggle" title="Thang %">%</button>
+      <button id="zoomOut" class="btn" title="Thu nhỏ">−</button>
+      <button id="zoomIn" class="btn" title="Phóng to">+</button>
+      <button id="resetBtn" class="btn" title="Hiển thị toàn bộ">⟲</button>
+      <button id="themeBtn" class="btn" title="Sáng / tối">◐</button>
+      <button id="fsBtn" class="btn" title="Toàn màn hình">⛶</button>
+      <button id="wlToggle" class="btn toggle on" title="Danh sách theo dõi">☰</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+  <section class="chart-area">
+    <div id="chart"></div>
+    <div class="legend" id="legend">
+      <div class="legend-title"><strong id="lgSymbol">—</strong><span id="lgMeta"></span><span class="live" id="liveDot" title="Realtime"></span></div>
+      <div class="legend-ohlc" id="lgOhlc"></div>
+    </div>
+    <div class="overlay" id="overlay" hidden></div>
+    <div id="tradePanel" class="trade-panel" hidden></div>
+    <button id="rtBtn" class="nav-btn" title="Về nến mới nhất (End)" hidden>»</button>
+    <button id="autoBtn" class="nav-btn auto on" title="Tự động co giãn trục giá">A</button>
+  </section>
+  <aside class="watchlist" id="watchlist" aria-label="Danh sách theo dõi"></aside>
+  </div>
+
+  <footer class="rangebar">
+    <div class="ranges" id="ranges" role="group" aria-label="Khoảng thời gian"></div>
+    <div class="status"><span id="status">Sẵn sàng</span><span id="clock"></span></div>
+  </footer>
+  <p class="credit">Dữ liệu: Binance Market Data, Yahoo Finance (có thể trễ), DNSE (chứng khoán VN). Chỉ dùng tham khảo, không phải khuyến nghị đầu tư. Biểu đồ bởi <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>.</p>
+</main>
+<script src="/vendor/lightweight-charts.standalone.production.js"></script>
+<script src="/vn.js"></script>
+<script src="/app.js"></script>
+<script src="/watchlist.js"></script>
+<script src="/trade.js"></script>
+</body>
+</html>
+
+
+
+

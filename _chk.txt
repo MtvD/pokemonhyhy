@@ -1,0 +1,14 @@
+VN_OK  
+ M DEPLOY.md
+ M README.md
+ M app.js
+ M index.html
+ M styles.css
+?? .gitignore
+?? _chk.txt
+?? api/
+?? trade.js
+?? vendor/
+?? vn.js
+?? watchlist.js
+_chk.txt

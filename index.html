@@ -10,18 +10,13 @@
 <body>
 <main class="app" id="app">
   <header class="topbar">
+    <button type="button" id="mobileWatchlistBack" class="btn">← Danh sách</button>
+    <button type="button" id="mobileChartOptions" class="btn" aria-expanded="false">Công cụ</button>
     <div class="symbol-box">
-      <select id="sourceSelect" aria-label="Nguồn dữ liệu">
-        <option value="binance">Binance (Crypto)</option>
-        <option value="yahoo">Yahoo (Cổ phiếu/Forex/Chỉ số)</option>
-        <option value="vn">Chứng khoán VN (DNSE)</option>
-      </select>
-      <form id="symbolForm" autocomplete="off">
-        <input id="symbolInput" list="symbolList" spellcheck="false" aria-label="Mã" placeholder="BTCUSDT">
-        <datalist id="symbolList"></datalist>
-        <button type="submit" class="btn">Mở</button>
+      <div id="symbolForm">
+        <button type="button" id="symbolInput" class="btn" aria-label="Tìm mã hoặc cặp tiền">Tìm mã</button>
         <button type="button" id="flagBtn" class="btn flag" title="Gắn nhóm màu">⚑</button>
-      </form>
+      </div>
     </div>
     <div class="tf-group" id="tfGroup" role="group" aria-label="Khung thời gian"></div>
     <div class="type-group" id="typeGroup" role="group" aria-label="Loại biểu đồ">
@@ -72,10 +67,17 @@
     <div class="status"><span id="status">Sẵn sàng</span><span id="clock"></span></div>
   </footer>
   <p class="credit">Dữ liệu: Binance Market Data, Yahoo Finance (có thể trễ), DNSE (chứng khoán VN). Chỉ dùng tham khảo, không phải khuyến nghị đầu tư. Biểu đồ bởi <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>.</p>
+<dialog id="symbolSearch" aria-labelledby="searchTitle">
+  <header><strong id="searchTitle">Tìm mã</strong><button type="button" class="btn search-close" aria-label="Đóng">✕</button></header>
+  <input type="search" maxlength="64" autocomplete="off" aria-label="Mã, tên hoặc cặp tiền" placeholder="BTC/USDT, Apple, FPT">
+  <div role="status"></div>
+  <div class="search-results"></div>
+</dialog>
 </main>
 <script src="/vendor/lightweight-charts.standalone.production.js"></script>
 <script src="/vn.js"></script>
 <script src="/app.js"></script>
+<script src="/symbol-search.js"></script>
 <script src="/watchlist.js"></script>
 <script src="/trade.js"></script>
 </body>

@@ -8,8 +8,7 @@
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const keyOf = (i) => `${i.source}:${i.symbol}`;
-  const SYMBOL_RE = { binance: /^[A-Z0-9]{2,20}$/, yahoo: /^[A-Z0-9.^=\-]{1,24}$/, vn: /^[A-Z0-9]{2,12}$/ };
-  const SRC_TAG = { binance: 'BINANCE', yahoo: 'YAHOO', vn: 'VN' };
+  const SRC_TAG = { binance: 'BINANCE', yahoo: 'YAHOO', vn: 'VN', spot: 'SPOT' };
   const BINANCE = 'https://data-api.binance.vision/api/v3/ticker/24hr';
   const safeColor = (c, i = 0) => (/^#[0-9a-f]{6}$/i.test(c) ? c : PALETTE[i % PALETTE.length]);
 
@@ -34,10 +33,25 @@
   };
   let data = load();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* ignore */ } };
+  if (!data.marketGroupsAdded) {
+    const templates = [
+      { name: 'Hàng hóa', items: window.ChartApp.commodities },
+      ...window.ChartApp.forexGroups.map(({ base, items }) => ({ name: `Forex · ${base}`, items }))
+    ];
+    templates.forEach(({ name, items }, i) => {
+      if (data.groups.some((g) => g.name === name)) return;
+      data.groups.push({
+        id: uid(), name, items: items.map(({ source, symbol }) => ({ source, symbol })),
+        color: safeColor('', i), collapsed: true
+      });
+    });
+    data.marketGroupsAdded = true;
+    save();
+  }
   const group = (id) => data.groups.find((g) => g.id === id);
   const tagsOf = (key) => data.groups.filter((g) => g.items.some((i) => keyOf(i) === key));
   const quotes = new Map();
-  let addingGid = null, addError = '', lastYahoo = 0, lastVN = 0, drag = null, popCtx = null;
+  let lastYahoo = 0, lastVN = 0, drag = null, popCtx = null;
 
   // ---------- Quotes ----------
   async function binanceQuotes(symbols) {
@@ -60,33 +74,27 @@
     await Promise.all(symbols.map((s) => one(s).catch(() => out.set(`binance:${s}`, { error: true }))));
     return out;
   }
-  async function yahooQuote(symbol) {
-    const r = await fetch(`/api/yahoo?symbol=${encodeURIComponent(symbol)}&interval=1d&days=7`);
+  async function marketQuote(symbol, source) {
+    const r = await fetch(source === 'spot' ? '/api/spot-gold?tf=1D' : `/api/yahoo?symbol=${encodeURIComponent(symbol)}&interval=1d&days=7`);
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.bars || !j.bars.length) throw new Error(j.error || 'Không có dữ liệu');
     const last = j.bars.at(-1), prev = j.bars.at(-2);
     return { price: last.close, chg: prev ? ((last.close - prev.close) / prev.close) * 100 : 0 };
   }
-  async function getQuote(item) {
-    if (item.source === 'binance') {
-      const q = (await binanceQuotes([item.symbol])).get(keyOf(item));
-      if (!q || q.error) throw new Error('Mã không tồn tại trên Binance');
-      return q;
-    }
-    if (item.source === 'vn') return window.VNData.quote(item.symbol);
-    return yahooQuote(item.symbol);
-  }
   async function refreshQuotes(force) {
     if (document.hidden) return;
     const items = new Map();
-    data.groups.forEach((g) => g.items.forEach((i) => items.set(keyOf(i), i)));
+    for (const g of data.groups) {
+      if (data.view === 'all' ? g.collapsed : data.view !== g.id) continue;
+      g.items.forEach((i) => items.set(keyOf(i), i));
+    }
     const b = [...items.values()].filter((i) => i.source === 'binance').map((i) => i.symbol);
     const tasks = [];
     if (b.length) tasks.push(binanceQuotes(b).then((m) => m.forEach((v, k) => quotes.set(k, v))).catch(() => {}));
     if (force || Date.now() - lastYahoo > 60000) {
       lastYahoo = Date.now();
-      [...items.values()].filter((i) => i.source === 'yahoo' && (force ? !quotes.get(keyOf(i)) || quotes.get(keyOf(i)).error : true)).forEach((i) =>
-        tasks.push(yahooQuote(i.symbol).then((q) => quotes.set(keyOf(i), q)).catch(() => quotes.set(keyOf(i), { error: true }))));
+      [...items.values()].filter((i) => (i.source === 'yahoo' || i.source === 'spot') && (force ? !quotes.get(keyOf(i)) || quotes.get(keyOf(i)).error : true)).forEach((i) =>
+        tasks.push(marketQuote(i.symbol, i.source).then((q) => quotes.set(keyOf(i), q)).catch(() => quotes.set(keyOf(i), { error: true }))));
     }
     // VN quotes: one DNSE request per symbol, every 30 s (prices move slower than crypto ticks here).
     if (window.VNData && (force || Date.now() - lastVN > 30000)) {
@@ -133,17 +141,10 @@
             <button data-act="del-group" title="Xoá nhóm">🗑</button>
           </span>
         </header>
-        ${addingGid === g.id ? `
-        <form class="wl-add" data-gid="${g.id}" autocomplete="off">
-          <select name="source"><option value="binance">Binance</option><option value="yahoo">Yahoo</option><option value="vn">CK Việt Nam</option></select>
-          <input name="symbol" placeholder="VD: BTCUSDT / AAPL / FPT" spellcheck="false" list="wlSymbols">
-          <button type="submit" class="btn">Thêm</button>
-          ${addError ? `<p class="wl-err">${esc(addError)}</p>` : ''}
-        </form>` : ''}
         ${collapsed ? '' : `<ul class="wl-items" data-gid="${g.id}">
           ${g.items.map((i) => `
           <li class="wl-item ${keyOf(i) === curKey ? 'active' : ''}" draggable="true" data-gid="${g.id}" data-key="${keyOf(i)}" data-source="${i.source}" data-symbol="${esc(i.symbol)}">
-            <span class="wl-sym">${esc(i.symbol)}<span class="wl-dots">${tagsOf(keyOf(i)).map(dot).join('')}</span><small>${SRC_TAG[i.source] || ''}</small></span>
+            <button type="button" class="wl-sym" aria-label="Mở biểu đồ ${esc(i.symbol)}">${esc(i.symbol)}<span class="wl-dots">${tagsOf(keyOf(i)).map(dot).join('')}</span><small>${SRC_TAG[i.source] || ''}</small></button>
             <span class="wl-price">…</span><span class="wl-chg"></span>
             <span class="wl-rowact"><button data-act="flag" data-popanchor title="Gắn nhóm màu">⚑</button><button data-act="remove" title="Xoá khỏi nhóm này">✕</button></span>
           </li>`).join('') || '<li class="wl-empty">Chưa có mã. Bấm ＋, kéo thả vào đây hoặc dùng nút ⚑.</li>'}
@@ -162,12 +163,10 @@
         <button class="wl-chip add" data-act="new-group" title="Tạo nhóm màu mới">＋</button>
       </div>`;
     root.innerHTML = `
-      <div class="wl-head"><strong>Danh sách theo dõi</strong></div>${chips}
-      <div class="wl-body">${shown.map((g) => renderGroup(g, single)).join('') || '<p class="wl-empty">Chưa có nhóm nào. Bấm ＋ để tạo nhóm màu.</p>'}</div>
-      <datalist id="wlSymbols">${(window.ChartApp?.presets || []).map((p) => `<option value="${p.symbol}">${esc(p.name)}</option>`).join('')}</datalist>`;
+      <div class="wl-head"><strong>Danh sách theo dõi</strong><button type="button" data-act="search">⌕ Tìm mã</button></div>${chips}
+      <div class="wl-body">${shown.map((g) => renderGroup(g, single)).join('') || '<p class="wl-empty">Chưa có nhóm nào. Bấm ＋ để tạo nhóm màu.</p>'}</div>`;
     paintQuotes();
     updateFlagBtn();
-    if (addingGid) root.querySelector('.wl-add input')?.focus();
   }
 
   // ---------- Popover (flag menu / color palette) ----------
@@ -256,16 +255,28 @@
   root.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-act]');
     const li = e.target.closest('.wl-item');
-    if (!btn) { if (li) window.ChartApp.open(li.dataset.source, li.dataset.symbol); return; }
+    if (!btn) {
+      if (li) openChart(li.dataset, li.querySelector('.wl-sym'));
+      return;
+    }
     const act = btn.dataset.act, gid = btn.closest('[data-gid]')?.dataset.gid;
     const g = gid ? group(gid) : null;
     switch (act) {
-      case 'view': data.view = btn.dataset.view; save(); closePop(); render(); break;
-      case 'new-group': { const g2 = newGroup(prompt('Tên nhóm màu mới:')); if (g2) { data.view = g2.id; addingGid = g2.id; addError = ''; save(); } render(); break; }
+      case 'search':
+        window.SymbolSearch.open(({ source, symbol }) => openChart({ source, symbol }, btn));
+        break;
+      case 'view': data.view = btn.dataset.view; save(); closePop(); render(); refreshQuotes(true); break;
+      case 'new-group': { const g2 = newGroup(prompt('Tên nhóm màu mới:')); if (g2) { data.view = g2.id; save(); } render(); break; }
       case 'flag': if (li) { if (!pop.hidden) closePop(); openPop(btn, { type: 'flag', item: { source: li.dataset.source, symbol: li.dataset.symbol } }); } break;
       case 'color': if (g) { if (!pop.hidden) closePop(); openPop(btn, { type: 'color', gid }); } break;
-      case 'collapse': if (g) { g.collapsed = !g.collapsed; save(); render(); } break;
-      case 'add-symbol': addingGid = addingGid === gid ? null : gid; addError = ''; render(); break;
+      case 'collapse': if (g) { g.collapsed = !g.collapsed; save(); render(); refreshQuotes(true); } break;
+      case 'add-symbol':
+        if (g) window.SymbolSearch.open(({ source, symbol }) => {
+          addItem(gid, { source, symbol });
+          render();
+          refreshQuotes(true);
+        });
+        break;
       case 'rename': if (g) { const n = cleanName(prompt('Đổi tên nhóm:', g.name)); if (n) { g.name = n; save(); render(); } } break;
       case 'del-group':
         if (g && confirm(`Xoá nhóm “${g.name}” và ${g.items.length} mã trong nhóm?`)) {
@@ -274,25 +285,6 @@
         break;
       case 'remove': if (g && li) { g.items = g.items.filter((i) => keyOf(i) !== li.dataset.key); save(); render(); } break;
       default:
-    }
-  });
-
-  root.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const form = e.target, gid = form.dataset.gid;
-    const source = form.source.value, symbol = form.symbol.value.trim().toUpperCase();
-    const restore = () => { const f = root.querySelector('.wl-add'); if (f) { f.source.value = source; f.symbol.value = symbol; } };
-    if (!SYMBOL_RE[source].test(symbol)) { addError = 'Mã không hợp lệ'; render(); restore(); return; }
-    if (group(gid)?.items.some((i) => keyOf(i) === `${source}:${symbol}`)) { addError = 'Mã đã có trong nhóm'; render(); restore(); return; }
-    form.querySelector('button[type=submit]').disabled = true;
-    try {
-      quotes.set(`${source}:${symbol}`, await getQuote({ source, symbol }));
-      addItem(gid, { source, symbol });
-      addError = ''; render();
-      root.querySelector('.wl-add select').value = source;
-    } catch (err) {
-      addError = err.message || 'Không kiểm tra được mã';
-      render(); restore();
     }
   });
 
@@ -329,6 +321,50 @@
   root.addEventListener('dragend', () => { drag = null; });
 
   // ---------- Panel visibility & boot ----------
+  const mobile = matchMedia('(max-width: 760px)');
+  const app = $('#app');
+  const backButton = $('#mobileWatchlistBack');
+  let selectedRow;
+  let listScroll = 0;
+  history.replaceState({ ...history.state, watchlistChart: null }, '');
+
+  function showMobileView() {
+    const chartView = mobile.matches && !!history.state?.watchlistChart;
+    app.classList.toggle('mobile-chart', chartView);
+    if (mobile.matches && !chartView) {
+      selectedRow?.focus({ preventScroll: true });
+      root.querySelector('.wl-body').scrollTop = listScroll;
+    }
+  }
+
+  function openChart({ source, symbol }, focusTarget) {
+    if (mobile.matches) {
+      selectedRow = focusTarget;
+      listScroll = root.querySelector('.wl-body').scrollTop;
+      closePop();
+      setChartOptions(false);
+      history.pushState({ ...history.state, watchlistChart: { source, symbol } }, '');
+      showMobileView();
+      backButton.focus();
+    }
+    window.ChartApp.open(source, symbol);
+  }
+
+  window.addEventListener('popstate', () => {
+    showMobileView();
+    const selection = history.state?.watchlistChart;
+    if (selection && mobile.matches) window.ChartApp.open(selection.source, selection.symbol);
+  });
+  mobile.addEventListener('change', showMobileView);
+  const optionsButton = $('#mobileChartOptions');
+  function setChartOptions(open) {
+    app.classList.toggle('chart-options-open', open);
+    optionsButton.setAttribute('aria-expanded', String(open));
+    if (!open) $('#indMenu').hidden = true;
+  }
+  optionsButton.onclick = () => setChartOptions(!app.classList.contains('chart-options-open'));
+  backButton.onclick = () => history.back();
+
   const setOpen = (open) => {
     root.hidden = !open;
     $('#wlToggle').classList.toggle('on', open);

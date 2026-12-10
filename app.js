@@ -4,6 +4,29 @@
   const $ = (s) => document.querySelector(s);
 
   // ---------- Configuration ----------
+  const FOREX = {
+    EUR: ['USD', 'JPY', 'GBP', 'CHF', 'AUD', 'CAD', 'NZD'],
+    GBP: ['USD', 'JPY', 'CHF', 'AUD', 'CAD', 'NZD'],
+    USD: ['JPY', 'CHF', 'CAD'],
+    AUD: ['USD', 'JPY', 'NZD', 'CAD'],
+    NZD: ['USD', 'JPY'],
+    CAD: ['JPY', 'CHF'],
+    CHF: ['JPY']
+  };
+  const forexGroups = Object.entries(FOREX).map(([base, quotes]) => ({
+    base,
+    items: quotes.map((quote) => ({
+      source: 'yahoo', symbol: (base === 'USD' ? quote : base + quote) + '=X',
+      name: base + '/' + quote
+    }))
+  }));
+  const commodities = [
+    { source: 'spot', symbol: 'XAUUSD', name: 'XAU/USD · Vàng giao ngay' },
+    { source: 'yahoo', symbol: 'GC=F', name: 'Vàng kỳ hạn · Gold futures' },
+    { source: 'yahoo', symbol: 'SI=F', name: 'Bạc kỳ hạn · Silver futures' },
+    { source: 'yahoo', symbol: 'CL=F', name: 'Dầu WTI kỳ hạn' },
+    { source: 'yahoo', symbol: 'BZ=F', name: 'Dầu Brent kỳ hạn' }
+  ];
   const PRESETS = [
     { source: 'binance', symbol: 'BTCUSDT', name: 'Bitcoin' },
     { source: 'binance', symbol: 'ETHUSDT', name: 'Ethereum' },
@@ -17,9 +40,10 @@
     { source: 'yahoo', symbol: 'TSLA', name: 'Tesla' },
     { source: 'yahoo', symbol: '^GSPC', name: 'S&P 500' },
     { source: 'yahoo', symbol: '^IXIC', name: 'Nasdaq Composite' },
-    { source: 'yahoo', symbol: 'EURUSD=X', name: 'EUR/USD' },
-    { source: 'yahoo', symbol: 'GC=F', name: 'Gold futures' },
-    { source: 'yahoo', symbol: 'CL=F', name: 'Crude oil futures' },
+    ...forexGroups.flatMap(({ items }) => items),
+    { source: 'yahoo', symbol: 'SPY', name: 'SPDR S&P 500 ETF' },
+    { source: 'yahoo', symbol: 'QQQ', name: 'Invesco Nasdaq 100 ETF' },
+    ...commodities,
     { source: 'vn', symbol: 'VNINDEX', name: 'VN-Index' },
     { source: 'vn', symbol: 'VN30', name: 'VN30' },
     { source: 'vn', symbol: 'HNX', name: 'HNX-Index' },
@@ -32,8 +56,8 @@
     { source: 'vn', symbol: 'MWG', name: 'Thế Giới Di Động' },
     { source: 'vn', symbol: 'SSI', name: 'Chứng khoán SSI' }
   ];
-  const SOURCE_LABEL = { binance: 'Binance', yahoo: 'Yahoo', vn: 'DNSE' };
-  const SYMBOL_RE = { binance: /^[A-Z0-9]{2,20}$/, yahoo: /^[A-Z0-9.^=\-]{1,24}$/, vn: /^[A-Z0-9]{2,12}$/ };
+  const SOURCE_LABEL = { binance: 'Binance', yahoo: 'Yahoo', vn: 'DNSE', spot: 'Twelve Data' };
+  const SYMBOL_RE = { spot: /^XAUUSD$/, binance: /^[A-Z0-9]{2,20}$/, yahoo: /^[A-Z0-9.^=\-]{1,24}$/, vn: /^[A-Z0-9]{2,12}$/ };
   // s: bar length (s); b: Binance interval; y: Yahoo interval; yDays: Yahoo history limit; agg: aggregate seconds
   const TFS = {
     '1m': { s: 60, b: '1m', y: '1m', yDays: 7, poll: 1 },
@@ -396,7 +420,9 @@
     $('#lgMeta').textContent = `${state.tf} · ${SOURCE_LABEL[state.source]}`;
     try {
       const cfg = TFS[state.tf];
-      const data = state.source === 'binance'
+      const data = state.source === 'spot'
+        ? await fetchSpotGold(state.tf)
+        : state.source === 'binance'
         ? await fetchBinance(state.symbol, cfg.b)
         : state.source === 'vn'
           ? await fetchVN(state.symbol, state.tf)
@@ -529,17 +555,24 @@
           $('#liveDot').classList.add('on');
         } catch { $('#liveDot').classList.remove('on'); }
       }, 10000);
-    } else {
+    } else if (state.source === 'yahoo' || state.source === 'spot') {
       poller = setInterval(async () => {
         if (document.hidden) return;
         try {
-          const fresh = await fetchYahoo(state.symbol, state.tf, cfg.poll);
+          const fresh = state.source === 'spot' ? await fetchSpotGold(state.tf) : await fetchYahoo(state.symbol, state.tf, cfg.poll);
           if (id !== gen) return;
           fresh.slice(-3).forEach(applyTick);
           $('#liveDot').classList.add('on');
         } catch { $('#liveDot').classList.remove('on'); }
-      }, 20000);
+      }, state.source === 'spot' ? 60000 : 20000);
     }
+  }
+
+  async function fetchSpotGold(tf) {
+    const response = await fetch(`/api/spot-gold?tf=${encodeURIComponent(tf)}`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Không tải được nến XAU/USD');
+    return data.bars;
   }
 
   function stopLive() {
@@ -558,10 +591,7 @@
   const status = (t) => { $('#status').textContent = t; };
 
   function renderControls() {
-    $('#sourceSelect').value = state.source;
-    $('#symbolInput').value = state.symbol;
-    $('#symbolList').innerHTML = PRESETS.filter((p) => p.source === state.source)
-      .map((p) => `<option value="${p.symbol}">${p.name}</option>`).join('');
+    $('#symbolInput').textContent = '⌕ ' + state.symbol;
     $('#tfGroup').innerHTML = Object.keys(TFS).map((k) => `<button data-tf="${k}" class="${k === state.tf ? 'active' : ''}">${k}</button>`).join('');
     $('#ranges').innerHTML = RANGES.map((r) => `<button data-range="${r.k}" class="${r.k === state.range ? 'active' : ''}">${r.k}</button>`).join('');
     document.querySelectorAll('#typeGroup button').forEach((b) => b.classList.toggle('active', b.dataset.type === state.type));
@@ -598,12 +628,7 @@
   }
 
   function bind() {
-    $('#sourceSelect').onchange = (e) => {
-      const src = e.target.value, p = PRESETS.find((x) => x.source === src);
-      state.source = src; state.symbol = p.symbol;
-      persist(); renderControls(); load();
-    };
-    $('#symbolForm').onsubmit = (e) => { e.preventDefault(); setSymbol(state.source, $('#symbolInput').value); };
+    $('#symbolInput').onclick = () => window.SymbolSearch.open(({ source, symbol }) => setSymbol(source, symbol));
     $('#tfGroup').onclick = (e) => {
       const tf = e.target.dataset?.tf; if (!tf) return;
       state.tf = tf; state.range = null; persist(); renderControls(); load();
@@ -672,7 +697,7 @@
     lastPrice: () => bars.at(-1)?.close,
     precision: () => pricePrec(bars.at(-1)?.close ?? 1),
     meta: () => ({ ...meta }),
-    presets: PRESETS
+    presets: PRESETS, forexGroups, commodities
   };
 
   // ---------- Boot ----------

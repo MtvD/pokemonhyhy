@@ -12,6 +12,7 @@
   <header class="topbar">
     <button type="button" id="mobileWatchlistBack" class="btn">← Danh sách</button>
     <button type="button" id="mobileChartOptions" class="btn" aria-expanded="false">Công cụ</button>
+    <span class="workspace-name">Pokémon Chart</span>
     <div class="symbol-box">
       <div id="symbolForm">
         <button type="button" id="symbolInput" class="btn" aria-label="Tìm mã hoặc cặp tiền">Tìm mã</button>
@@ -19,31 +20,38 @@
       </div>
     </div>
     <div class="tf-group" id="tfGroup" role="group" aria-label="Khung thời gian"></div>
-    <div class="type-group" id="typeGroup" role="group" aria-label="Loại biểu đồ">
-      <button data-type="candles" title="Nến">Nến</button>
-      <button data-type="ha" title="Heikin Ashi">HA</button>
-      <button data-type="bars" title="Bar OHLC">Bar</button>
-      <button data-type="line" title="Đường">Line</button>
-      <button data-type="area" title="Vùng">Area</button>
-    </div>
-    <div class="tools">
-      <span class="menu-wrap"><button id="indBtn" class="btn" title="Chỉ báo">Chỉ báo ▾</button><div id="indMenu" class="menu" hidden></div></span>
-      <button id="toolH" class="btn toggle" title="Đường ngang">─</button>
-      <button id="toolT" class="btn toggle" title="Đường xu hướng">╱</button>
-      <button id="toolClear" class="btn" title="Xoá hình vẽ của mã này">🗑</button>
-      <button id="tradeBtn" class="btn toggle" title="Tính khối lượng, TP/SL">Lệnh</button>
-      <button id="magnetBtn" class="btn toggle" title="Crosshair hút vào nến">Magnet</button>
-    </div>
+    <details class="chart-tools">
+      <summary class="btn">Tùy chỉnh</summary>
+      <div class="chart-tools-panel">
+        <div class="type-group" id="typeGroup" role="group" aria-label="Loại biểu đồ">
+          <button data-type="candles" title="Nến">Nến</button>
+          <button data-type="ha" title="Heikin Ashi">HA</button>
+          <button data-type="bars" title="Bar OHLC">Bar</button>
+          <button data-type="line" title="Đường">Line</button>
+          <button data-type="area" title="Vùng">Area</button>
+        </div>
+        <div class="tools">
+          <span class="menu-wrap"><button id="indBtn" class="btn" title="Chỉ báo">Chỉ báo ▾</button><div id="indMenu" class="menu" hidden></div></span>
+          <button id="toolH" class="btn toggle" title="Đường ngang">─</button>
+          <button id="toolT" class="btn toggle" title="Đường xu hướng">╱</button>
+          <button id="toolClear" class="btn" title="Xoá hình vẽ của mã này">🗑</button>
+          <button id="tradeBtn" class="btn toggle" title="Tính khối lượng, TP/SL">Lệnh</button>
+          <button id="magnetBtn" class="btn toggle" title="Crosshair hút vào nến">Magnet</button>
+        </div>
+        <div class="scale-tools" role="group" aria-label="Hiển thị biểu đồ">
+          <button id="volBtn" class="btn toggle" title="Khối lượng">Vol</button>
+          <button id="logBtn" class="btn toggle" title="Thang log">Log</button>
+          <button id="pctBtn" class="btn toggle" title="Thang %">%</button>
+          <button id="zoomOut" class="btn" title="Thu nhỏ">−</button>
+          <button id="zoomIn" class="btn" title="Phóng to">+</button>
+          <button id="resetBtn" class="btn" title="Hiển thị toàn bộ">⟲</button>
+        </div>
+      </div>
+    </details>
     <div class="actions">
-      <button id="volBtn" class="btn toggle" title="Khối lượng">Vol</button>
-      <button id="logBtn" class="btn toggle" title="Thang log">Log</button>
-      <button id="pctBtn" class="btn toggle" title="Thang %">%</button>
-      <button id="zoomOut" class="btn" title="Thu nhỏ">−</button>
-      <button id="zoomIn" class="btn" title="Phóng to">+</button>
-      <button id="resetBtn" class="btn" title="Hiển thị toàn bộ">⟲</button>
       <button id="themeBtn" class="btn" title="Sáng / tối">◐</button>
       <button id="fsBtn" class="btn" title="Toàn màn hình">⛶</button>
-      <button id="wlToggle" class="btn toggle on" title="Danh sách theo dõi">☰</button>
+      <button id="wlToggle" aria-controls="watchlist" aria-pressed="true" class="btn toggle on" title="Danh sách theo dõi">☰</button>
     </div>
   </header>
 

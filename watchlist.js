@@ -105,18 +105,16 @@
     await Promise.all(tasks);
     paintQuotes();
   }
-  const fmtPrice = (p) => {
-    const d = p >= 1 ? 2 : p >= 0.01 ? 4 : p >= 0.0001 ? 6 : 8;
-    return p.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
-  };
   function paintQuotes() {
     root.querySelectorAll('.wl-item').forEach((li) => {
       const q = quotes.get(li.dataset.key), price = li.querySelector('.wl-price'), chg = li.querySelector('.wl-chg');
       if (!q) return;
       if (q.error) { price.textContent = '—'; chg.textContent = ''; return; }
-      price.textContent = li.dataset.source === 'vn' && window.VNData?.kindOf(li.dataset.symbol) === 'stock'
-        ? q.price.toLocaleString(undefined, { maximumFractionDigits: 0 })
-        : fmtPrice(q.price);
+      const { source, symbol } = li.dataset;
+      const digits = window.ChartApp.instrumentPrecision(source, symbol, q.price);
+      price.textContent = q.price.toLocaleString(undefined, {
+        minimumFractionDigits: digits, maximumFractionDigits: digits
+      });
       chg.textContent = `${q.chg >= 0 ? '+' : ''}${q.chg.toFixed(2)}%`;
       chg.className = `wl-chg ${q.chg >= 0 ? 'up' : 'down'}`;
     });
@@ -160,10 +158,13 @@
       <div class="wl-chips">
         <button class="wl-chip ${single ? '' : 'on'}" data-act="view" data-view="all">Tất cả</button>
         ${data.groups.map((g) => `<button class="wl-chip ${data.view === g.id ? 'on' : ''}" data-act="view" data-view="${g.id}" style="--c:${g.color}" data-gid="${g.id}"><i class="wl-dot" style="background:${g.color}"></i>${esc(g.name)}<small>${g.items.length}</small></button>`).join('')}
-        <button class="wl-chip add" data-act="new-group" title="Tạo nhóm màu mới">＋</button>
       </div>`;
     root.innerHTML = `
-      <div class="wl-head"><strong>Danh sách theo dõi</strong><button type="button" data-act="search">⌕ Tìm mã</button></div>${chips}
+      <div class="wl-head"><strong>Danh sách theo dõi</strong><div class="wl-head-actions">
+        <button type="button" data-act="search">Tìm mã</button>
+        <button type="button" data-act="new-group" aria-label="Tạo nhóm" title="Tạo nhóm">＋</button>
+      </div></div>${chips}
+      <div class="wl-columns" aria-hidden="true"><span>Mã</span><span>Giá</span><span>Thay đổi</span><span></span></div>
       <div class="wl-body">${shown.map((g) => renderGroup(g, single)).join('') || '<p class="wl-empty">Chưa có nhóm nào. Bấm ＋ để tạo nhóm màu.</p>'}</div>`;
     paintQuotes();
     updateFlagBtn();
@@ -357,9 +358,20 @@
   });
   mobile.addEventListener('change', showMobileView);
   const optionsButton = $('#mobileChartOptions');
+  const chartTools = app.querySelector('.chart-tools');
+  document.addEventListener('click', (event) => {
+    if (!mobile.matches && !chartTools.contains(event.target)) chartTools.open = false;
+  });
+  chartTools.addEventListener('keydown', (event) => {
+    if (!mobile.matches && event.key === 'Escape' && chartTools.open) {
+      chartTools.open = false;
+      chartTools.querySelector('summary').focus();
+    }
+  });
   function setChartOptions(open) {
     app.classList.toggle('chart-options-open', open);
     optionsButton.setAttribute('aria-expanded', String(open));
+    if (mobile.matches) chartTools.open = open;
     if (!open) $('#indMenu').hidden = true;
   }
   optionsButton.onclick = () => setChartOptions(!app.classList.contains('chart-options-open'));
@@ -368,6 +380,7 @@
   const setOpen = (open) => {
     root.hidden = !open;
     $('#wlToggle').classList.toggle('on', open);
+    $('#wlToggle').setAttribute('aria-pressed', String(open));
     try { localStorage.setItem(OPEN_KEY, open ? '1' : '0'); } catch { /* ignore */ }
   };
   $('#wlToggle').onclick = () => setOpen(root.hidden);

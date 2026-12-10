@@ -113,7 +113,12 @@
   };
   const precisionFor = (p) => (p >= 1 ? 2 : p >= 0.01 ? 4 : p >= 0.0001 ? 6 : 8);
   // VN stocks trade in whole VND.
-  const pricePrec = (p) => (state.source === 'vn' && window.VNData.kindOf(state.symbol) === 'stock' ? 0 : precisionFor(p));
+  function instrumentPrecision(source, symbol, price) {
+    if (source === 'vn' && window.VNData.kindOf(symbol) === 'stock') return 0;
+    if (source === 'yahoo' && symbol.endsWith('=X')) return symbol.includes('JPY') ? 3 : 5;
+    return precisionFor(price);
+  }
+  const pricePrec = (price) => instrumentPrecision(state.source, state.symbol, price);
   const fmtPrice = (v) => (v == null ? '—' : v.toFixed(pricePrec(Math.abs(bars.at(-1)?.close ?? v))));
   const fmtVol = (v) => Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(v);
 
@@ -716,7 +721,7 @@
     lastPrice: () => bars.at(-1)?.close,
     precision: () => pricePrec(bars.at(-1)?.close ?? 1),
     meta: () => ({ ...meta }),
-    presets: PRESETS, forexGroups, commodities
+    instrumentPrecision, presets: PRESETS, forexGroups, commodities
   };
 
   // ---------- Boot ----------

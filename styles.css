@@ -237,3 +237,79 @@ input[type=checkbox] { width: auto; height: auto; padding: 0; margin: 0; accent-
   gap: 12px;
   background: var(--bg);
 }
+
+/* Chart workspace */
+.workspace-name {
+  color: var(--text);
+  font-weight: 700;
+  white-space: nowrap;
+  padding-right: 10px;
+  border-right: 1px solid var(--line);
+}
+.topbar { gap: 6px 10px; padding: 7px 12px; background: var(--panel); }
+.chart-tools { position: relative; }
+.chart-tools summary { display: flex; align-items: center; list-style: none; }
+.chart-tools summary::-webkit-details-marker { display: none; }
+.chart-tools[open] summary { border-color: var(--accent); }
+.chart-tools-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  z-index: 25;
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px #0005;
+}
+.chart-tools-panel .tools, .scale-tools { display: flex; flex-wrap: wrap; gap: 4px; }
+.watchlist { width: clamp(290px, 25vw, 360px); }
+.wl-head-actions { display: flex; align-items: center; gap: 4px; }
+.wl-head-actions button { min-height: 32px; }
+.wl-chips { flex-wrap: nowrap; overflow-x: auto; }
+.wl-chip { flex: none; }
+.wl-columns, .wl-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(72px, auto) 65px 44px;
+  gap: 6px;
+  align-items: center;
+  padding-inline: 10px;
+}
+.wl-columns {
+  padding-block: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  border-bottom: 1px solid var(--line);
+}
+.wl-columns span:nth-child(2), .wl-columns span:nth-child(3) { text-align: right; }
+.wl-item { min-height: 36px; }
+.wl-item.active { box-shadow: inset 3px 0 var(--accent); }
+.wl-item:focus-within .wl-rowact { visibility: visible; }
+.wl-price, .wl-chg { white-space: nowrap; }
+
+@media (min-width: 761px) and (max-width: 1000px) {
+  .workspace-name { display: none; }
+}
+@media (max-width: 760px) {
+  .workspace-name { display: none; }
+  .watchlist { width: auto; }
+  .wl-item { min-height: 54px; }
+  .mobile-chart:not(.chart-options-open) .chart-tools { display: none; }
+  .mobile-chart.chart-options-open .chart-tools-panel {
+    position: static;
+    width: auto;
+    box-shadow: none;
+  }
+  .mobile-chart.chart-options-open .chart-tools[open] { flex-basis: 100%; }
+}
+
+.wl-group { border-left: 0; }
+.wl-ghead { box-shadow: inset 3px 0 var(--c, transparent); }
+
+@media (max-width: 760px) {
+  .mobile-chart .chart-tools summary { display: none; }
+}

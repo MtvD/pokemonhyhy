@@ -12,8 +12,9 @@
   const BINANCE = 'https://data-api.binance.vision/api/v3/ticker/24hr';
   const safeColor = (c, i = 0) => (/^#[0-9a-f]{6}$/i.test(c) ? c : PALETTE[i % PALETTE.length]);
 
+  const FAVORITES = 'favorites';
   const defaults = () => ({
-    view: 'all',
+    view: FAVORITES,
     groups: [
       { id: uid(), name: 'Crypto', color: PALETTE[3], collapsed: false, items: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'].map((symbol) => ({ source: 'binance', symbol })) },
       { id: uid(), name: 'Cổ phiếu & chỉ số', color: PALETTE[5], collapsed: false, items: ['AAPL', 'NVDA', 'TSLA', '^GSPC'].map((symbol) => ({ source: 'yahoo', symbol })) },
@@ -25,7 +26,7 @@
       const d = JSON.parse(localStorage.getItem(KEY));
       if (d && Array.isArray(d.groups)) {
         d.groups.forEach((g, i) => { g.color = safeColor(g.color, i); g.items = g.items || []; });
-        d.view = d.view || 'all';
+        d.view = d.view || FAVORITES;
         return d;
       }
     } catch { /* ignore */ }
@@ -49,6 +50,13 @@
     save();
   }
   const group = (id) => data.groups.find((g) => g.id === id);
+  if (!group(FAVORITES)) {
+    data.groups.unshift({ id: FAVORITES, name: 'Yêu thích', color: '#f6c343', items: [] });
+  }
+  if (!group(data.view)) data.view = FAVORITES;
+  save();
+
+  const isFavorite = (item) => group(FAVORITES).items.some((entry) => keyOf(entry) === keyOf(item));
   const tagsOf = (key) => data.groups.filter((g) => g.items.some((i) => keyOf(i) === key));
   const quotes = new Map();
   let lastYahoo = 0, lastVN = 0, drag = null, popCtx = null;
@@ -85,7 +93,7 @@
     if (document.hidden) return;
     const items = new Map();
     for (const g of data.groups) {
-      if (data.view === 'all' ? g.collapsed : data.view !== g.id) continue;
+      if (data.view !== g.id) continue;
       g.items.forEach((i) => items.set(keyOf(i), i));
     }
     const b = [...items.values()].filter((i) => i.source === 'binance').map((i) => i.symbol);
@@ -123,42 +131,29 @@
   // ---------- Rendering ----------
   const dot = (g) => `<i class="wl-dot" style="background:${g.color}" title="${esc(g.name)}"></i>`;
 
-  function renderGroup(g, single) {
+  function renderGroup(g) {
     const cur = window.ChartApp ? window.ChartApp.current() : {};
     const curKey = `${cur.source}:${cur.symbol}`;
-    const collapsed = !single && g.collapsed;
     return `
       <section class="wl-group" data-gid="${g.id}" style="--c:${g.color}">
-        <header ${single ? 'hidden' : ''} class="wl-ghead" draggable="true" data-gid="${g.id}">
-          ${single ? '' : `<button data-act="collapse" title="Thu gọn/mở rộng">${g.collapsed ? '▸' : '▾'}</button>`}
-          <button class="wl-colorbtn" data-act="color" data-popanchor title="Đổi màu"><i class="wl-dot big" style="background:${g.color}"></i></button>
-          <span class="wl-gname">${esc(g.name)}</span><span class="wl-count">${g.items.length}</span>
-          <span class="wl-gactions">
-            <button data-act="add-symbol" title="Thêm mã">＋</button>
-            <button data-act="rename" title="Đổi tên">✎</button>
-            <button data-act="del-group" title="Xoá nhóm">🗑</button>
-          </span>
-        </header>
-        ${collapsed ? '' : `<ul class="wl-items" data-gid="${g.id}">
+        <ul class="wl-items" data-gid="${g.id}">
           ${g.items.map((i) => `
           <li class="wl-item ${keyOf(i) === curKey ? 'active' : ''}" draggable="true" data-gid="${g.id}" data-key="${keyOf(i)}" data-source="${i.source}" data-symbol="${esc(i.symbol)}">
             <button type="button" class="wl-sym" aria-label="Mở biểu đồ ${esc(i.symbol)}">${esc(i.symbol)}<span class="wl-dots">${tagsOf(keyOf(i)).map(dot).join('')}</span><small>${SRC_TAG[i.source] || ''}</small></button>
             <span class="wl-price">…</span><span class="wl-chg"></span>
-            <span class="wl-rowact"><button data-act="flag" data-popanchor title="Gắn nhóm màu">⚑</button><button data-act="remove" title="Xoá khỏi nhóm này">✕</button></span>
-          </li>`).join('') || '<li class="wl-empty">Chưa có mã. Bấm ＋, kéo thả vào đây hoặc dùng nút ⚑.</li>'}
-        </ul>`}
+            <span class="wl-rowact"><button type="button" class="wl-star" data-act="favorite"
+              aria-label="Yêu thích ${esc(i.symbol)}" aria-pressed="${isFavorite(i)}">${isFavorite(i) ? '★' : '☆'}</button><button data-act="flag" data-popanchor title="Gắn nhóm màu">⚑</button>${g.id === FAVORITES ? '' : '<button data-act="remove" title="Xoá khỏi nhóm này">✕</button>'}</span>
+          </li>`).join('') || (g.id === FAVORITES ? '<li class="wl-empty">Bấm ☆ bên cạnh một mã để lưu vào Yêu thích.</li>' : '<li class="wl-empty">Chưa có mã. Bấm ＋ để thêm.</li>')}
+        </ul>
       </section>`;
   }
 
   function render() {
-    if (data.view !== 'all' && !group(data.view)) data.view = 'all';
-    const single = data.view !== 'all';
-    const shown = single ? [group(data.view)] : data.groups;
-    const activeGroup = single ? shown[0] : null;
+    const activeGroup = group(data.view) || group(FAVORITES);
+    data.view = activeGroup.id;
     root.innerHTML = `
       <div class="wl-head">
         <select class="wl-list-select" aria-label="Chọn danh sách theo dõi">
-          <option value="all">Tất cả danh sách</option>
           ${data.groups.map((g) => `<option value="${esc(g.id)}" ${data.view === g.id ? 'selected' : ''}>${esc(g.name)} (${g.items.length})</option>`).join('')}
         </select>
         <div class="wl-head-actions" ${activeGroup ? `data-gid="${esc(activeGroup.id)}"` : ''}>
@@ -168,15 +163,16 @@
             <summary aria-label="Quản lý danh sách" title="Quản lý danh sách">⋯</summary>
             <div class="wl-list-menu-panel">
               <button type="button" data-act="new-group">Tạo danh sách</button>
-              ${activeGroup ? '<button type="button" data-act="rename">Đổi tên</button><button type="button" data-act="del-group">Xóa danh sách</button>' : ''}
+              ${activeGroup.id !== FAVORITES ? '<button type="button" data-act="rename">Đổi tên</button><button type="button" data-act="del-group">Xóa danh sách</button>' : ''}
             </div>
           </details>
         </div>
       </div>
       <div class="wl-columns" aria-hidden="true"><span>Mã</span><span>Giá</span><span>Thay đổi</span><span></span></div>
-      <div class="wl-body">${shown.map((g) => renderGroup(g, single)).join('') || '<p class="wl-empty">Chưa có nhóm nào. Mở menu ⋯ để tạo danh sách.</p>'}</div>`;
+      <div class="wl-body">${renderGroup(activeGroup)}</div>`;
     paintQuotes();
     updateFlagBtn();
+    updateChartStar();
   }
 
   // ---------- Popover (flag menu / color palette) ----------
@@ -232,6 +228,17 @@
   });
 
   // Top-bar flag button (current symbol).
+  const chartStar = $('#chartFavorite');
+  function updateChartStar() {
+    const selected = isFavorite(window.ChartApp.current());
+    chartStar.textContent = selected ? '★' : '☆';
+    chartStar.setAttribute('aria-pressed', String(selected));
+  }
+  chartStar.onclick = () => {
+    const item = window.ChartApp.current();
+    toggleMembership(FAVORITES, item, !isFavorite(item));
+  };
+
   const flagBtn = $('#flagBtn');
   function updateFlagBtn() {
     if (!flagBtn || !window.ChartApp) return;
@@ -282,13 +289,20 @@
     const act = btn.dataset.act, gid = btn.closest('[data-gid]')?.dataset.gid;
     const g = gid ? group(gid) : null;
     switch (act) {
+      case 'favorite':
+        if (li) {
+          const id = li.dataset.key;
+          toggleMembership(FAVORITES, li.dataset, !isFavorite(li.dataset));
+          const row = [...root.querySelectorAll('.wl-item')].find((entry) => entry.dataset.key === id);
+          (row?.querySelector('.wl-star') || root.querySelector('.wl-list-select')).focus();
+        }
+        break;
       case 'search':
         window.SymbolSearch.open(({ source, symbol }) => openChart({ source, symbol }, btn));
         break;
       case 'new-group': { const g2 = newGroup(prompt('Tên nhóm màu mới:')); if (g2) { data.view = g2.id; save(); } render(); break; }
       case 'flag': if (li) { if (!pop.hidden) closePop(); openPop(btn, { type: 'flag', item: { source: li.dataset.source, symbol: li.dataset.symbol } }); } break;
       case 'color': if (g) { if (!pop.hidden) closePop(); openPop(btn, { type: 'color', gid }); } break;
-      case 'collapse': if (g) { g.collapsed = !g.collapsed; save(); render(); refreshQuotes(true); } break;
       case 'add-symbol':
         if (g) window.SymbolSearch.open(({ source, symbol }) => {
           addItem(gid, { source, symbol });
@@ -296,9 +310,9 @@
           refreshQuotes(true);
         });
         break;
-      case 'rename': if (g) { const n = cleanName(prompt('Đổi tên nhóm:', g.name)); if (n) { g.name = n; save(); render(); } } break;
+      case 'rename': if (g && gid !== FAVORITES) { const n = cleanName(prompt('Đổi tên nhóm:', g.name)); if (n) { g.name = n; save(); render(); } } break;
       case 'del-group':
-        if (g && confirm(`Xoá nhóm “${g.name}” và ${g.items.length} mã trong nhóm?`)) {
+        if (g && gid !== FAVORITES && confirm(`Xoá nhóm “${g.name}” và ${g.items.length} mã trong nhóm?`)) {
           data.groups = data.groups.filter((x) => x.id !== gid); save(); render();
         }
         break;
@@ -408,6 +422,7 @@
     const cur = window.ChartApp.current();
     root.querySelectorAll('.wl-item').forEach((li) => li.classList.toggle('active', li.dataset.key === `${cur.source}:${cur.symbol}`));
     updateFlagBtn();
+    updateChartStar();
     if (!pop.hidden && popCtx?.type === 'flag') { popCtx.item = cur; pop.innerHTML = popHtml(); }
   });
 

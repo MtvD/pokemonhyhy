@@ -347,3 +347,11 @@ input[type=checkbox] { width: auto; height: auto; padding: 0; margin: 0; accent-
   .wl-list-select { height: 44px; font-size: 16px; }
   .wl-head-actions > button, .wl-list-menu summary { min-width: 40px; height: 44px; }
 }
+
+.wl-columns, .wl-item { grid-template-columns: minmax(0, 1fr) minmax(72px, auto) 65px 69px; }
+.wl-rowact .wl-star { visibility: visible; min-width: 25px; font-size: 17px; }
+.wl-star[aria-pressed="true"], #chartFavorite[aria-pressed="true"] { color: #f6c343; }
+
+@media (max-width: 760px) {
+  #chartFavorite { min-width: 38px; min-height: 36px; }
+}

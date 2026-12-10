@@ -467,6 +467,14 @@
       retry.textContent = 'Thử lại';
       retry.onclick = load;
       $('#overlay').append(retry);
+      if (state.source === 'spot' && e.status === 503) {
+        const futures = document.createElement('button');
+        futures.type = 'button';
+        futures.className = 'btn';
+        futures.textContent = 'Xem vàng kỳ hạn (GC=F)';
+        futures.onclick = () => setSymbol('yahoo', 'GC=F');
+        $('#overlay').append(futures);
+      }
       status('Lỗi tải dữ liệu');
     }
   }
@@ -595,7 +603,11 @@
   async function fetchSpotGold(tf) {
     const response = await fetch(`/api/spot-gold?tf=${encodeURIComponent(tf)}`, { signal: AbortSignal.timeout(12000) });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Không tải được nến XAU/USD');
+    if (!response.ok) {
+      const error = new Error(data.error || 'Không tải được nến XAU/USD');
+      error.status = response.status;
+      throw error;
+    }
     return data.bars;
   }
 

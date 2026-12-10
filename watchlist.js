@@ -129,7 +129,7 @@
     const collapsed = !single && g.collapsed;
     return `
       <section class="wl-group" data-gid="${g.id}" style="--c:${g.color}">
-        <header class="wl-ghead" draggable="true" data-gid="${g.id}">
+        <header ${single ? 'hidden' : ''} class="wl-ghead" draggable="true" data-gid="${g.id}">
           ${single ? '' : `<button data-act="collapse" title="Thu gọn/mở rộng">${g.collapsed ? '▸' : '▾'}</button>`}
           <button class="wl-colorbtn" data-act="color" data-popanchor title="Đổi màu"><i class="wl-dot big" style="background:${g.color}"></i></button>
           <span class="wl-gname">${esc(g.name)}</span><span class="wl-count">${g.items.length}</span>
@@ -154,18 +154,27 @@
     if (data.view !== 'all' && !group(data.view)) data.view = 'all';
     const single = data.view !== 'all';
     const shown = single ? [group(data.view)] : data.groups;
-    const chips = `
-      <div class="wl-chips">
-        <button class="wl-chip ${single ? '' : 'on'}" data-act="view" data-view="all">Tất cả</button>
-        ${data.groups.map((g) => `<button class="wl-chip ${data.view === g.id ? 'on' : ''}" data-act="view" data-view="${g.id}" style="--c:${g.color}" data-gid="${g.id}"><i class="wl-dot" style="background:${g.color}"></i>${esc(g.name)}<small>${g.items.length}</small></button>`).join('')}
-      </div>`;
+    const activeGroup = single ? shown[0] : null;
     root.innerHTML = `
-      <div class="wl-head"><strong>Danh sách theo dõi</strong><div class="wl-head-actions">
-        <button type="button" data-act="search">Tìm mã</button>
-        <button type="button" data-act="new-group" aria-label="Tạo nhóm" title="Tạo nhóm">＋</button>
-      </div></div>${chips}
+      <div class="wl-head">
+        <select class="wl-list-select" aria-label="Chọn danh sách theo dõi">
+          <option value="all">Tất cả danh sách</option>
+          ${data.groups.map((g) => `<option value="${esc(g.id)}" ${data.view === g.id ? 'selected' : ''}>${esc(g.name)} (${g.items.length})</option>`).join('')}
+        </select>
+        <div class="wl-head-actions" ${activeGroup ? `data-gid="${esc(activeGroup.id)}"` : ''}>
+          <button type="button" data-act="search" aria-label="Tìm và mở biểu đồ" title="Tìm và mở biểu đồ">⌕</button>
+          ${activeGroup ? '<button type="button" data-act="add-symbol" aria-label="Thêm mã vào danh sách" title="Thêm mã vào danh sách">＋</button>' : ''}
+          <details class="wl-list-menu">
+            <summary aria-label="Quản lý danh sách" title="Quản lý danh sách">⋯</summary>
+            <div class="wl-list-menu-panel">
+              <button type="button" data-act="new-group">Tạo danh sách</button>
+              ${activeGroup ? '<button type="button" data-act="rename">Đổi tên</button><button type="button" data-act="del-group">Xóa danh sách</button>' : ''}
+            </div>
+          </details>
+        </div>
+      </div>
       <div class="wl-columns" aria-hidden="true"><span>Mã</span><span>Giá</span><span>Thay đổi</span><span></span></div>
-      <div class="wl-body">${shown.map((g) => renderGroup(g, single)).join('') || '<p class="wl-empty">Chưa có nhóm nào. Bấm ＋ để tạo nhóm màu.</p>'}</div>`;
+      <div class="wl-body">${shown.map((g) => renderGroup(g, single)).join('') || '<p class="wl-empty">Chưa có nhóm nào. Mở menu ⋯ để tạo danh sách.</p>'}</div>`;
     paintQuotes();
     updateFlagBtn();
   }
@@ -253,6 +262,16 @@
     g.items.push(item); save();
   }
 
+  root.addEventListener('change', (event) => {
+    if (!event.target.matches('.wl-list-select')) return;
+    data.view = event.target.value;
+    save();
+    closePop();
+    render();
+    root.querySelector('.wl-list-select').focus();
+    refreshQuotes(true);
+  });
+
   root.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-act]');
     const li = e.target.closest('.wl-item');
@@ -266,7 +285,6 @@
       case 'search':
         window.SymbolSearch.open(({ source, symbol }) => openChart({ source, symbol }, btn));
         break;
-      case 'view': data.view = btn.dataset.view; save(); closePop(); render(); refreshQuotes(true); break;
       case 'new-group': { const g2 = newGroup(prompt('Tên nhóm màu mới:')); if (g2) { data.view = g2.id; save(); } render(); break; }
       case 'flag': if (li) { if (!pop.hidden) closePop(); openPop(btn, { type: 'flag', item: { source: li.dataset.source, symbol: li.dataset.symbol } }); } break;
       case 'color': if (g) { if (!pop.hidden) closePop(); openPop(btn, { type: 'color', gid }); } break;

@@ -313,3 +313,37 @@ input[type=checkbox] { width: auto; height: auto; padding: 0; margin: 0; accent-
 @media (max-width: 760px) {
   .mobile-chart .chart-tools summary { display: none; }
 }
+
+.wl-head { gap: 8px; }
+.wl-list-select { flex: 1; min-width: 0; height: 36px; font-weight: 600; }
+.wl-head-actions { flex: none; }
+.wl-head-actions > button, .wl-list-menu summary {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 36px;
+  font-size: 18px;
+}
+.wl-list-menu { position: relative; }
+.wl-list-menu summary { list-style: none; cursor: pointer; border-radius: 4px; }
+.wl-list-menu summary::-webkit-details-marker { display: none; }
+.wl-list-menu summary:hover { background: var(--panel); }
+.wl-list-menu-panel {
+  position: absolute;
+  right: 0;
+  z-index: 15;
+  min-width: 150px;
+  display: grid;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.wl-list-menu-panel button { text-align: left; padding: 8px; color: var(--text); }
+.wl-list-menu-panel button:hover { background: var(--bg); }
+.wl-ghead[hidden] { display: none; }
+
+@media (max-width: 760px) {
+  .wl-list-select { height: 44px; font-size: 16px; }
+  .wl-head-actions > button, .wl-list-menu summary { min-width: 40px; height: 44px; }
+}

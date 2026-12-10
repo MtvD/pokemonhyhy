@@ -1,8 +1,8 @@
-// Vietnam market data from DNSE (Entrade) public chart API. Free, no key, CORS-enabled, so the browser calls it directly.
+// Vietnam market data from DNSE (Entrade) public chart API. Requests go through a same-origin Vercel endpoint.
 // Stocks are quoted by DNSE in thousand VND; they are converted to VND here. Indices and derivatives are in points.
 window.VNData = (() => {
   'use strict';
-  const BASE = 'https://services.entrade.com.vn/chart-api/v2/ohlcs/';
+  const BASE = '/api/dnse';
   const INDICES = new Set(['VNINDEX', 'VN30', 'VN100', 'VNMID', 'VNSML', 'VNALL', 'VNXALL', 'VNX50', 'VNDIAMOND', 'VNFINLEAD', 'VNFINSELECT', 'HNX', 'HNX30', 'UPCOM']);
   const DERIV = /^(VN30F|VN100F|41I|GB05F|GB10F)/;
   // Chart timeframe -> DNSE resolution, and how many days one history page covers (0 = full history in one call).
@@ -15,12 +15,12 @@ window.VNData = (() => {
   const kindOf = (s) => kinds.get(s) || guessKind(s);
 
   async function raw(kind, symbol, res, from, to) {
-    const url = `${BASE}${kind}?symbol=${encodeURIComponent(symbol)}&resolution=${res}&from=${Math.floor(from)}&to=${Math.floor(to)}`;
+    const url = `${BASE}?kind=${kind}&symbol=${encodeURIComponent(symbol)}&resolution=${res}&from=${Math.floor(from)}&to=${Math.floor(to)}`;
     let r = await fetch(url, { signal: AbortSignal.timeout(10000) });
     // DNSE occasionally answers 5xx under load; one quick retry usually succeeds.
     if (r.status >= 500) { await new Promise((ok) => setTimeout(ok, 800)); r = await fetch(url, { signal: AbortSignal.timeout(10000) }); }
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) {
+    if (!r.ok || j.message === 'invalid symbol') {
       const err = new Error(j.message === 'invalid symbol' ? 'Mã không tồn tại trên DNSE' : (j.message || `DNSE HTTP ${r.status}`));
       err.invalid = j.message === 'invalid symbol';
       throw err;
@@ -29,8 +29,8 @@ window.VNData = (() => {
     const px = (v) => (k ? Math.round(v * 1000) : v);
     const out = [];
     for (let i = 0; i < t.length; i++) {
-      if (![j.o[i], j.h[i], j.l[i], j.c[i]].every(Number.isFinite)) continue;
-      out.push({ time: t[i], open: px(j.o[i]), high: px(j.h[i]), low: px(j.l[i]), close: px(j.c[i]), volume: j.v[i] || 0 });
+      if (![j.o?.[i], j.h?.[i], j.l?.[i], j.c?.[i]].every(Number.isFinite)) continue;
+      out.push({ time: t[i], open: px(j.o[i]), high: px(j.h[i]), low: px(j.l[i]), close: px(j.c[i]), volume: j.v?.[i] || 0 });
     }
     return out;
   }

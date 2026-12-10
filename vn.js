@@ -16,9 +16,9 @@ window.VNData = (() => {
 
   async function raw(kind, symbol, res, from, to) {
     const url = `${BASE}${kind}?symbol=${encodeURIComponent(symbol)}&resolution=${res}&from=${Math.floor(from)}&to=${Math.floor(to)}`;
-    let r = await fetch(url);
+    let r = await fetch(url, { signal: AbortSignal.timeout(10000) });
     // DNSE occasionally answers 5xx under load; one quick retry usually succeeds.
-    if (r.status >= 500) { await new Promise((ok) => setTimeout(ok, 800)); r = await fetch(url); }
+    if (r.status >= 500) { await new Promise((ok) => setTimeout(ok, 800)); r = await fetch(url, { signal: AbortSignal.timeout(10000) }); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
       const err = new Error(j.message === 'invalid symbol' ? 'Mã không tồn tại trên DNSE' : (j.message || `DNSE HTTP ${r.status}`));

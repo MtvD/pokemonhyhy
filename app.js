@@ -368,7 +368,7 @@
     u.searchParams.set('interval', interval);
     u.searchParams.set('limit', PAGE);
     if (endTimeMs) u.searchParams.set('endTime', endTimeMs);
-    const r = await fetch(u);
+    const r = await fetch(u, { signal: AbortSignal.timeout(10000) });
     if (!r.ok) {
       const j = await r.json().catch(() => ({}));
       throw new Error(j.msg || `Binance HTTP ${r.status}`);
@@ -392,7 +392,7 @@
 
   async function fetchYahoo(symbol, tf, days) {
     const cfg = TFS[tf];
-    const r = await fetch(`/api/yahoo?symbol=${encodeURIComponent(symbol)}&interval=${cfg.y}&days=${days}`);
+    const r = await fetch(`/api/yahoo?symbol=${encodeURIComponent(symbol)}&interval=${cfg.y}&days=${days}`, { signal: AbortSignal.timeout(12000) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
     meta = { name: j.name, currency: j.currency, exchange: j.exchange };
@@ -408,6 +408,16 @@
   }
 
   // ---------- Loading ----------
+  async function fetchChartBars(source, symbol, tf) {
+    const cfg = TFS[tf];
+    if (source === 'spot') return fetchSpotGold(tf);
+    if (source === 'binance') return fetchBinance(symbol, cfg.b);
+    if (source === 'vn') return fetchVN(symbol, tf);
+    return fetchYahoo(symbol, tf, cfg.yDays);
+  }
+
+  const isNetworkError = (error) => error instanceof TypeError || error.name === 'TimeoutError';
+
   async function load() {
     const id = ++gen;
     pending = null;
@@ -419,14 +429,15 @@
     $('#lgSymbol').textContent = state.symbol;
     $('#lgMeta').textContent = `${state.tf} · ${SOURCE_LABEL[state.source]}`;
     try {
-      const cfg = TFS[state.tf];
-      const data = state.source === 'spot'
-        ? await fetchSpotGold(state.tf)
-        : state.source === 'binance'
-        ? await fetchBinance(state.symbol, cfg.b)
-        : state.source === 'vn'
-          ? await fetchVN(state.symbol, state.tf)
-          : await fetchYahoo(state.symbol, state.tf, cfg.yDays);
+      const { source, symbol, tf } = state;
+      let data;
+      try {
+        data = await fetchChartBars(source, symbol, tf);
+      } catch (error) {
+        if (!isNetworkError(error)) throw error;
+        if (id !== gen) return;
+        data = await fetchChartBars(source, symbol, tf);
+      }
       if (id !== gen) return;
       if (!data.length) throw new Error('Không có dữ liệu cho mã/khung thời gian này');
       bars = cleanBars(data);
@@ -442,7 +453,15 @@
       startLive(id);
     } catch (e) {
       if (id !== gen) return;
-      overlay(`Lỗi: ${e.message}`, true);
+      const source = SOURCE_LABEL[state.source];
+      const reason = isNetworkError(e) ? `Không kết nối được nguồn ${source}.` : e.message;
+      overlay(`${state.symbol} · ${state.tf} — ${reason}`, true);
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'btn';
+      retry.textContent = 'Thử lại';
+      retry.onclick = load;
+      $('#overlay').append(retry);
       status('Lỗi tải dữ liệu');
     }
   }
@@ -569,7 +588,7 @@
   }
 
   async function fetchSpotGold(tf) {
-    const response = await fetch(`/api/spot-gold?tf=${encodeURIComponent(tf)}`);
+    const response = await fetch(`/api/spot-gold?tf=${encodeURIComponent(tf)}`, { signal: AbortSignal.timeout(12000) });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Không tải được nến XAU/USD');
     return data.bars;
